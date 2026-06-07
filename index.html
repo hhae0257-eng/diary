@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>나의 일기장</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c97d4e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z'/><path d='M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z'/></svg>">
+<style>
+  :root {
+    --bg: #faf9f7;
+    --surface: #ffffff;
+    --surface2: #f5f4f1;
+    --border: #e8e5df;
+    --text: #2c2825;
+    --text-muted: #9b9189;
+    --accent: #c97d4e;
+    --accent-light: #f5ede5;
+    --accent-hover: #b36d3e;
+    --danger: #c0554a;
+    --shadow: 0 2px 12px rgba(44,40,37,0.07);
+    --shadow-md: 0 4px 24px rgba(44,40,37,0.14);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --font-serif: 'Georgia', serif;
+    --font-sans: -apple-system, 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans); background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* Header */
+  header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 14px 24px; display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-family: var(--font-serif); font-size: 20px; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+  .autosave-badge {
+    font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 4px;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .autosave-badge.show { opacity: 1; }
+  .autosave-dot { width: 6px; height: 6px; border-radius: 50%; background: #6abf6a; }
+
+  /* Layout */
+  .app { display: grid; grid-template-columns: 270px 1fr; flex: 1; max-width: 1200px; margin: 0 auto; width: 100%; }
+
+  /* Sidebar */
+  .sidebar { border-right: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; height: calc(100vh - 57px); position: sticky; top: 57px; }
+  .sidebar-header { padding: 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  .btn-new {
+    background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm);
+    padding: 10px 16px; font-size: 14px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px; transition: background 0.15s; width: 100%;
+  }
+  .btn-new:hover { background: var(--accent-hover); }
+  .search-wrap { position: relative; }
+  .search-wrap input {
+    width: 100%; padding: 8px 12px 8px 32px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); background: var(--surface2); font-size: 13px; color: var(--text); outline: none; transition: border-color 0.15s;
+  }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+  .entries-list { flex: 1; overflow-y: auto; padding: 8px; }
+  .entry-item { padding: 12px; border-radius: var(--radius-sm); cursor: pointer; transition: background 0.12s; margin-bottom: 2px; }
+  .entry-item:hover { background: var(--surface2); }
+  .entry-item.active { background: var(--accent-light); }
+  .entry-item-date { font-size: 11px; color: var(--text-muted); margin-bottom: 3px; }
+  .entry-item-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entry-item-preview { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .empty-list { text-align: center; padding: 40px 16px; color: var(--text-muted); font-size: 13px; line-height: 1.7; }
+
+  /* Editor */
+  .editor-area { display: flex; flex-direction: column; height: calc(100vh - 57px); overflow: hidden; }
+  .editor-toolbar {
+    padding: 10px 24px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); gap: 8px; flex-wrap: wrap;
+  }
+  .toolbar-left { display: flex; align-items: center; gap: 8px; }
+  .toolbar-right { display: flex; align-items: center; gap: 8px; }
+  .date-input, .mood-select {
+    border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 10px;
+    font-size: 13px; color: var(--text); background: var(--surface2); outline: none; cursor: pointer;
+  }
+  .date-input:focus, .mood-select:focus { border-color: var(--accent); }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: var(--radius-sm); padding: 7px 13px; font-size: 13px; font-weight: 500;
+    cursor: pointer; display: flex; align-items: center; gap: 5px; transition: all 0.12s; white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface2); }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-danger { color: var(--danger); }
+  .btn-danger:hover { background: #fdf0ef; border-color: var(--danger); }
+
+  .editor-content { flex: 1; overflow-y: auto; padding: 32px 48px; display: flex; flex-direction: column; gap: 20px; }
+  .title-input {
+    font-family: var(--font-serif); font-size: 28px; font-weight: normal;
+    border: none; outline: none; color: var(--text); background: transparent; width: 100%; line-height: 1.3;
+  }
+  .title-input::placeholder { color: var(--border); }
+  .divider { height: 1px; background: var(--border); border: none; }
+  .body-input {
+    font-family: var(--font-serif); font-size: 16px; line-height: 1.9;
+    border: none; outline: none; color: var(--text); background: transparent;
+    width: 100%; min-height: 300px; resize: none; letter-spacing: 0.01em;
+  }
+  .body-input::placeholder { color: var(--border); }
+
+  /* Photos */
+  .photos-strip { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 0; }
+  .photo-item { position: relative; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); cursor: zoom-in; }
+  .photo-item img { width: 120px; height: 100px; object-fit: cover; display: block; transition: transform 0.2s; }
+  .photo-item:hover img { transform: scale(1.04); }
+  .photo-remove {
+    position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.55); color: #fff;
+    border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 12px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.12s;
+  }
+  .photo-item:hover .photo-remove { opacity: 1; }
+
+  .media-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .add-media-btn {
+    height: 40px; padding: 0 16px;
+    border: 1.5px dashed var(--border); border-radius: var(--radius-sm);
+    background: var(--surface2); color: var(--text-muted); font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; transition: all 0.12s;
+  }
+  .add-media-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+
+  /* Welcome */
+  .welcome { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); gap: 12px; text-align: center; }
+  .welcome svg { opacity: 0.2; }
+  .welcome h2 { font-family: var(--font-serif); font-size: 20px; font-weight: normal; color: var(--text-muted); }
+  .welcome p { font-size: 14px; line-height: 1.6; }
+
+  /* Lightbox */
+  .lightbox {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.88); display: none;
+    align-items: center; justify-content: center; z-index: 600; padding: 20px;
+  }
+  .lightbox.show { display: flex; }
+  .lightbox img { max-width: 90vw; max-height: 88vh; border-radius: var(--radius); object-fit: contain; box-shadow: var(--shadow-md); }
+  .lightbox-close {
+    position: absolute; top: 16px; right: 20px; background: rgba(255,255,255,0.15);
+    border: none; color: #fff; font-size: 24px; cursor: pointer; border-radius: 50%;
+    width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s;
+  }
+  .lightbox-close:hover { background: rgba(255,255,255,0.3); }
+  .lightbox-caption { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.6); font-size: 13px; }
+
+  /* Drawing Modal */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(44,40,37,0.45);
+    display: none; align-items: center; justify-content: center; z-index: 500; padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .modal { background: var(--surface); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow-md); }
+
+  .draw-modal { width: min(820px, 96vw); }
+  .draw-modal h3 { font-size: 16px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .draw-toolbar {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;
+    padding: 10px 12px; background: var(--surface2); border-radius: var(--radius-sm);
+  }
+  .draw-toolbar label { font-size: 12px; color: var(--text-muted); }
+  .tool-btn {
+    padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--surface); font-size: 12px; cursor: pointer; transition: all 0.12s;
+  }
+  .tool-btn:hover { background: var(--accent-light); }
+  .tool-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .color-swatch {
+    width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent;
+    cursor: pointer; transition: transform 0.12s; flex-shrink: 0;
+  }
+  .color-swatch.active, .color-swatch:hover { transform: scale(1.25); border-color: var(--text); }
+  #drawCanvas {
+    border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: crosshair;
+    display: block; touch-action: none; background: #fff;
+  }
+  .draw-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+  .size-wrap { display: flex; align-items: center; gap: 8px; }
+  .size-wrap input[type=range] { width: 90px; accent-color: var(--accent); }
+  .size-preview { width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
+
+  /* Export modal */
+  .export-modal { width: 420px; max-width: 96vw; }
+  .export-modal h3 { font-size: 17px; margin-bottom: 6px; }
+  .export-modal p { font-size: 13px; color: var(--text-muted); margin-bottom: 16px; }
+  .export-section-label {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--text-muted); margin: 14px 0 8px;
+  }
+  .export-section-label:first-of-type { margin-top: 0; }
+  .import-row {
+    display: flex; align-items: center; gap: 12px; padding: 13px 16px;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--surface2);
+  }
+  .import-row .import-info { flex: 1; }
+  .import-row .label { font-size: 14px; font-weight: 600; }
+  .import-row .desc { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+  .export-options { display: flex; flex-direction: column; gap: 8px; }
+  .export-btn {
+    display: flex; align-items: center; gap: 12px; padding: 13px 16px;
+    border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface2);
+    cursor: pointer; transition: all 0.12s; text-align: left; width: 100%;
+  }
+  .export-btn:hover { border-color: var(--accent); background: var(--accent-light); }
+  .export-btn .icon { font-size: 22px; }
+  .export-btn .label { font-size: 14px; font-weight: 600; }
+  .export-btn .desc { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+  .modal-footer { margin-top: 16px; text-align: right; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; background: #2c2825; color: #fff;
+    padding: 10px 18px; border-radius: var(--radius-sm); font-size: 13px;
+    opacity: 0; transform: translateY(8px); transition: all 0.2s; z-index: 999; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+
+  @media (max-width: 700px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .editor-content { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <!-- Book-open icon -->
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+    </svg>
+    나의 일기장
+  </div>
+  <div class="header-actions">
+    <div class="autosave-badge" id="autosaveBadge">
+      <div class="autosave-dot"></div> 자동 저장됨
+    </div>
+    <button class="btn" onclick="openExportModal()">
+      <!-- Share / export icon -->
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+        <polyline points="16 6 12 2 8 6"/>
+        <line x1="12" y1="2" x2="12" y2="15"/>
+      </svg>
+      내보내기
+    </button>
+  </div>
+</header>
+
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <button class="btn-new" onclick="newEntry()">
+        <!-- Compose / edit-new icon -->
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+        </svg>
+        새 일기 쓰기
+      </button>
+      <div class="search-wrap">
+        <!-- Search icon -->
+        <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" id="searchInput" placeholder="검색..." oninput="renderList()">
+      </div>
+    </div>
+    <div class="entries-list" id="entriesList"></div>
+  </aside>
+
+  <!-- Editor -->
+  <main class="editor-area" id="editorArea">
+    <div class="welcome" id="welcomeScreen">
+      <!-- Book-open large -->
+      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+      </svg>
+      <h2>오늘의 이야기를 적어보세요</h2>
+      <p>왼쪽에서 일기를 선택하거나<br>새 일기를 작성해보세요.</p>
+    </div>
+
+    <div id="editorPanel" style="display:none; flex-direction:column; height:100%;">
+      <div class="editor-toolbar">
+        <div class="toolbar-left">
+          <input type="date" class="date-input" id="entryDate" onchange="scheduleAutoSave()">
+          <select class="mood-select" id="entryMood" onchange="scheduleAutoSave()">
+            <option value="">감정 선택</option>
+            <option value="😊">😊 행복</option>
+            <option value="😌">😌 평온</option>
+            <option value="😢">😢 슬픔</option>
+            <option value="😠">😠 화남</option>
+            <option value="😰">😰 불안</option>
+            <option value="🥰">🥰 설렘</option>
+            <option value="😴">😴 피곤</option>
+            <option value="🤔">🤔 생각많음</option>
+          </select>
+        </div>
+        <div class="toolbar-right">
+          <button class="btn btn-danger" onclick="deleteEntry()">
+            <!-- Trash-2 icon -->
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <line x1="10" y1="11" x2="10" y2="17"/>
+              <line x1="14" y1="11" x2="14" y2="17"/>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+            </svg>
+            삭제
+          </button>
+        </div>
+      </div>
+
+      <div class="editor-content">
+        <input class="title-input" id="entryTitle" type="text" placeholder="제목을 입력하세요..." oninput="scheduleAutoSave()">
+        <hr class="divider">
+        <textarea class="body-input" id="entryBody" placeholder="오늘 하루는 어땠나요?&#10;&#10;마음속 이야기를 자유롭게 적어보세요..." rows="1" oninput="autoResize(this); scheduleAutoSave()"></textarea>
+        <div class="photos-strip" id="photosStrip"></div>
+        <div class="media-actions">
+          <button class="add-media-btn" onclick="document.getElementById('photoInput').click()">
+            <!-- Image-plus icon -->
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <polyline points="21 15 16 10 5 21"/>
+            </svg>
+            사진 추가
+          </button>
+          <button class="add-media-btn" onclick="openDrawModal()">
+            <!-- Pen-tool icon -->
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+              <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+              <circle cx="11" cy="11" r="2"/>
+            </svg>
+            그림 그리기
+          </button>
+        </div>
+        <input type="file" id="photoInput" accept="image/*" multiple style="display:none" onchange="addPhotos(event)">
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close" onclick="closeLightbox()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+  </button>
+  <img id="lightboxImg" src="" alt="">
+  <div class="lightbox-caption" id="lightboxCaption"></div>
+</div>
+
+<!-- Drawing Modal -->
+<div class="overlay" id="drawOverlay" onclick="closeDrawModal(event)">
+  <div class="modal draw-modal" onclick="event.stopPropagation()">
+    <h3>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+        <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+        <circle cx="11" cy="11" r="2"/>
+      </svg>
+      그림 그리기
+    </h3>
+    <div class="draw-toolbar">
+      <label>도구</label>
+      <button class="tool-btn active" id="toolPen" onclick="setTool('pen')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:3px"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>펜
+      </button>
+      <button class="tool-btn" id="toolEraser" onclick="setTool('eraser')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:3px"><path d="M20 20H7L3 16l10-10 7 7-2.5 2.5"/><path d="M6.5 17.5l4-4"/></svg>지우개
+      </button>
+      <button class="tool-btn" id="toolLine" onclick="setTool('line')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:inline;vertical-align:middle;margin-right:3px"><line x1="5" y1="19" x2="19" y2="5"/></svg>선
+      </button>
+      <button class="tool-btn" id="toolRect" onclick="setTool('rect')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:3px"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>사각형
+      </button>
+      <button class="tool-btn" id="toolCircle" onclick="setTool('circle')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline;vertical-align:middle;margin-right:3px"><circle cx="12" cy="12" r="9"/></svg>원
+      </button>
+
+      <div style="width:1px;height:24px;background:var(--border);margin:0 4px;"></div>
+      <label>색상</label>
+      <div id="colorSwatches" style="display:flex;gap:5px;flex-wrap:wrap;">
+        <!-- generated by JS -->
+      </div>
+      <input type="color" id="customColor" style="width:24px;height:24px;border:none;border-radius:50%;cursor:pointer;padding:0;" title="직접 선택" onchange="setCustomColor(this.value)">
+    </div>
+
+    <canvas id="drawCanvas" width="740" height="420"></canvas>
+
+    <div class="draw-footer">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div class="size-wrap">
+          <label style="font-size:12px;color:var(--text-muted);">크기</label>
+          <input type="range" id="brushSize" min="1" max="40" value="4" oninput="updateBrushPreview()">
+          <div class="size-preview" id="brushPreview"></div>
+        </div>
+        <button class="btn" onclick="clearCanvas()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          전체 지우기
+        </button>
+        <button class="btn" onclick="undoDraw()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+          실행취소
+        </button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" onclick="closeDrawModal()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          취소
+        </button>
+        <button class="btn btn-primary" onclick="saveDrawing()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          일기에 삽입
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Export Modal -->
+<div class="overlay" id="exportOverlay" onclick="closeExportModal(event)">
+  <div class="modal export-modal" onclick="event.stopPropagation()">
+    <h3>백업 & 내보내기</h3>
+    <p>일기 데이터를 내보내거나 백업 파일에서 복원하세요.</p>
+
+    <div class="export-section-label">🗄️ 데이터 저장 파일 (진짜 저장소)</div>
+    <div class="import-row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <span class="icon" style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:#f0f4ff;flex-shrink:0">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5278c9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      </span>
+      <div class="import-info" style="flex:1;min-width:0;">
+        <div class="label">diary_data.json</div>
+        <div class="desc" id="dataFileName" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+          설정 안 됨 — 브라우저 캐시에 임시 저장 중
+        </div>
+      </div>
+      <button class="btn btn-primary" id="dataFileBtn" onclick="setupDataFile()" style="white-space:nowrap;flex-shrink:0;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        파일 지정
+      </button>
+    </div>
+
+    <div class="export-section-label">💾 추가 백업 폴더</div>
+    <div class="import-row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <span class="icon" style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:#f5ede5;flex-shrink:0">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c97d4e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      </span>
+      <div class="import-info" style="flex:1;min-width:0;">
+        <div class="label">백업 저장 위치</div>
+        <div class="desc" id="backupFolderName" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">설정 안 됨</div>
+      </div>
+      <button class="btn btn-primary" id="backupFolderBtn" onclick="selectBackupFolder()" style="white-space:nowrap;flex-shrink:0;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        폴더 선택
+      </button>
+    </div>
+
+    <div class="export-section-label">📥 백업 가져오기 (복원)</div>
+    <div class="import-row">
+      <span class="icon" style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:#f0fff4;flex-shrink:0">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5a8f5a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </span>
+      <div class="import-info">
+        <div class="label">JSON 백업 가져오기</div>
+        <div class="desc">이전에 저장한 .json 파일로 복원</div>
+      </div>
+      <button class="btn btn-primary" onclick="importJSON()" style="white-space:nowrap">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        파일 선택
+      </button>
+    </div>
+    <input type="file" id="importInput" accept=".json" style="display:none" onchange="handleImport(event)">
+
+    <div class="export-section-label">📤 내보내기</div>
+    <div class="export-options">
+      <button class="export-btn" onclick="exportAs('txt')">
+        <span class="icon" style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:#f0f4ff;flex-shrink:0">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5278c9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        </span>
+        <div><div class="label">텍스트 파일 (.txt)</div><div class="desc">모든 일기를 텍스트로 저장</div></div>
+      </button>
+      <button class="export-btn" onclick="exportAs('html')">
+        <span class="icon" style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:#f0fff4;flex-shrink:0">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5a8f5a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        </span>
+        <div><div class="label">HTML 파일 (.html)</div><div class="desc">사진·그림 포함, 브라우저에서 열람</div></div>
+      </button>
+      <button class="export-btn" onclick="exportAs('json')">
+        <span class="icon" style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:#fff8f0;flex-shrink:0">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c97d4e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        </span>
+        <div><div class="label">JSON 파일 (.json)</div><div class="desc">전체 데이터 백업 및 복원용</div></div>
+      </button>
+      <button class="export-btn" onclick="exportAs('pdf')">
+        <span class="icon" style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:#fff0f0;flex-shrink:0">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c0554a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        </span>
+        <div><div class="label">PDF 인쇄 / 저장</div><div class="desc">인쇄 다이얼로그에서 PDF로 저장</div></div>
+      </button>
+    </div>
+    <div class="modal-footer"><button class="btn" onclick="closeExportModal()">닫기</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──
+let entries = [];
+let currentId = null;
+let currentPhotos = [];
+let autoSaveTimer = null;
+let dataFileHandle = null;   // 진짜 저장소 파일 핸들 (diary_data.json)
+let backupDirHandle = null;  // 추가 백업 폴더 핸들 (선택)
+
+// ── IndexedDB: 핸들 영구 저장 ──
+function openIDB() {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open('diary_fs', 2);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('handles')) db.createObjectStore('handles');
+    };
+    req.onsuccess = e => res(e.target.result);
+    req.onerror   = e => rej(e.target.error);
+  });
+}
+async function idbGet(key) {
+  try {
+    const db  = await openIDB();
+    const tx  = db.transaction('handles', 'readonly');
+    const req = tx.objectStore('handles').get(key);
+    return new Promise(res => { req.onsuccess = () => res(req.result || null); req.onerror = () => res(null); });
+  } catch { return null; }
+}
+async function idbSet(key, val) {
+  try {
+    const db = await openIDB();
+    const tx = db.transaction('handles', 'readwrite');
+    tx.objectStore('handles').put(val, key);
+  } catch {}
+}
+
+// ── 파일 읽기/쓰기 ──
+async function readDataFile(handle) {
+  const file = await handle.getFile();
+  const text = await file.text();
+  return JSON.parse(text);
+}
+async function writeDataFile(handle, data) {
+  const perm = await handle.requestPermission({ mode: 'readwrite' });
+  if (perm !== 'granted') throw new Error('permission denied');
+  const w = await handle.createWritable();
+  await w.write(JSON.stringify(data, null, 2));
+  await w.close();
+}
+
+// ── Init ──
+async function init() {
+  initDraw();
+  await loadDataSource();
+}
+
+async function loadDataSource() {
+  // 1) 이전에 선택한 데이터 파일이 있으면 그걸 쓴다
+  const fh = await idbGet('dataFile');
+  if (fh) {
+    try {
+      const perm = await fh.queryPermission({ mode: 'readwrite' });
+      if (perm === 'granted') {
+        dataFileHandle = fh;
+        entries = await readDataFile(fh);
+        updateDataFileUI(fh.name);
+        afterLoad();
+        return;
+      } else {
+        // 권한 만료 → 사용자에게 재승인 요청
+        dataFileHandle = fh;
+        showReauthBanner(fh.name);
+      }
+    } catch { /* 파일 없어짐 등 */ }
+  }
+
+  // 2) 파일 없으면 localStorage 캐시로 임시 로드
+  const cached = localStorage.getItem('diary_entries');
+  entries = cached ? JSON.parse(cached) : [];
+  afterLoad();
+  showSetupBanner();
+}
+
+function afterLoad() {
+  renderList();
+  if (entries.length > 0) openEntry(entries[0].id);
+  else newEntry();
+  // 백업 폴더도 복구
+  idbGet('backupDir').then(h => {
+    if (h) { backupDirHandle = h; h.queryPermission({mode:'readwrite'}).then(p => updateBackupUI(p === 'granted' ? h.name : h.name + ' ⚠')); }
+  });
+}
+
+// ── 설정 배너: 파일 저장소 미설정 안내 ──
+function showSetupBanner() {
+  const existing = document.getElementById('setupBanner');
+  if (existing) return;
+  const banner = document.createElement('div');
+  banner.id = 'setupBanner';
+  banner.style.cssText = `position:fixed;bottom:0;left:0;right:0;background:#2c2825;color:#fff;padding:12px 24px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:800;font-size:13px;flex-wrap:wrap;`;
+  banner.innerHTML = `
+    <span>📁 <strong>데이터 파일이 설정되지 않았어요.</strong> 브라우저 캐시에 임시 저장 중 — 캐시 삭제 시 데이터가 사라질 수 있어요.</span>
+    <div style="display:flex;gap:8px;flex-shrink:0">
+      <button onclick="setupDataFile()" style="background:#c97d4e;color:#fff;border:none;border-radius:6px;padding:7px 14px;cursor:pointer;font-size:13px;font-weight:600;">
+        📂 저장 파일 지정하기
+      </button>
+      <button onclick="document.getElementById('setupBanner').remove()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:13px;">
+        나중에
+      </button>
+    </div>`;
+  document.body.appendChild(banner);
+}
+
+function showReauthBanner(name) {
+  const banner = document.createElement('div');
+  banner.id = 'reauthBanner';
+  banner.style.cssText = `position:fixed;bottom:0;left:0;right:0;background:#5a3e1b;color:#fff;padding:12px 24px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:800;font-size:13px;flex-wrap:wrap;`;
+  banner.innerHTML = `
+    <span>🔑 <strong>${name}</strong> 접근 권한이 만료됐어요. 다시 승인해주세요.</span>
+    <button onclick="reauthDataFile()" style="background:#c97d4e;color:#fff;border:none;border-radius:6px;padding:7px 14px;cursor:pointer;font-size:13px;font-weight:600;">
+      🔓 다시 승인
+    </button>`;
+  document.body.appendChild(banner);
+}
+
+async function reauthDataFile() {
+  if (!dataFileHandle) return;
+  try {
+    const perm = await dataFileHandle.requestPermission({ mode: 'readwrite' });
+    if (perm === 'granted') {
+      entries = await readDataFile(dataFileHandle);
+      updateDataFileUI(dataFileHandle.name);
+      document.getElementById('reauthBanner')?.remove();
+      renderList();
+      if (entries.length > 0) openEntry(entries[0].id);
+      toast('✓ 파일에서 데이터를 불러왔어요.');
+    }
+  } catch { toast('재승인 실패'); }
+}
+
+// ── 데이터 파일 설정 ──
+async function setupDataFile() {
+  if (!('showSaveFilePicker' in window)) {
+    toast('이 브라우저는 파일 저장소를 지원하지 않아요 (Chrome / Edge 권장)');
+    return;
+  }
+  try {
+    const fh = await window.showSaveFilePicker({
+      suggestedName: 'diary_data.json',
+      startIn: 'documents',
+      types: [{ description: '일기 데이터', accept: { 'application/json': ['.json'] } }]
+    });
+    // 기존 로컬 데이터를 파일에 쓰기
+    await writeDataFile(fh, entries);
+    dataFileHandle = fh;
+    await idbSet('dataFile', fh);
+    updateDataFileUI(fh.name);
+    document.getElementById('setupBanner')?.remove();
+    document.getElementById('reauthBanner')?.remove();
+    toast(`✓ ${fh.name} 에 저장 완료! 이제 이 파일이 진짜 저장소예요.`);
+  } catch (e) {
+    if (e.name !== 'AbortError') toast('파일 설정 중 오류가 발생했어요.');
+  }
+}
+
+function updateDataFileUI(name) {
+  const el = document.getElementById('dataFileName');
+  if (el) el.textContent = name || '설정 안 됨 — 브라우저 캐시에 임시 저장 중';
+  const btn = document.getElementById('dataFileBtn');
+  if (!btn) return;
+  btn.textContent = name ? '변경' : '파일 지정';
+  btn.style.background = name ? '' : '#c0554a';
+  btn.style.borderColor = name ? '' : '#c0554a';
+}
+
+// ── List ──
+function renderList() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const list = document.getElementById('entriesList');
+  const filtered = entries.filter(e => e.title.toLowerCase().includes(q) || e.body.toLowerCase().includes(q));
+  if (filtered.length === 0) {
+    list.innerHTML = `<div class="empty-list">📝<br><br>일기가 없습니다.<br>새 일기를 작성해보세요!</div>`;
+    return;
+  }
+  list.innerHTML = filtered.map(e => `
+    <div class="entry-item ${e.id === currentId ? 'active' : ''}" onclick="openEntry('${e.id}')">
+      <div class="entry-item-date">${formatDate(e.date)} ${e.mood || ''}</div>
+      <div class="entry-item-title">${escHtml(e.title) || '제목 없음'}</div>
+      <div class="entry-item-preview">${escHtml(e.body.replace(/\n/g,' ').slice(0,50)) || '내용 없음'}</div>
+    </div>
+  `).join('');
+}
+
+// ── Entry CRUD ──
+function newEntry() {
+  const id = 'e' + Date.now();
+  const today = new Date().toISOString().split('T')[0];
+  entries.unshift({ id, date: today, title: '', body: '', mood: '', photos: [] });
+  save();
+  openEntry(id);
+  renderList();
+  setTimeout(() => document.getElementById('entryTitle').focus(), 50);
+}
+
+function openEntry(id) {
+  const entry = entries.find(e => e.id === id);
+  if (!entry) return;
+  currentId = id;
+  currentPhotos = (entry.photos || []).map(p => ({ ...p }));
+  document.getElementById('welcomeScreen').style.display = 'none';
+  const panel = document.getElementById('editorPanel');
+  panel.style.display = 'flex';
+  document.getElementById('entryDate').value = entry.date;
+  document.getElementById('entryTitle').value = entry.title;
+  document.getElementById('entryBody').value = entry.body;
+  document.getElementById('entryMood').value = entry.mood || '';
+  renderPhotos();
+  autoResize(document.getElementById('entryBody'));
+  renderList();
+}
+
+function saveEntry() {
+  if (!currentId) return;
+  const entry = entries.find(e => e.id === currentId);
+  if (!entry) return;
+  entry.date = document.getElementById('entryDate').value;
+  entry.title = document.getElementById('entryTitle').value.trim();
+  entry.body = document.getElementById('entryBody').value.trim();
+  entry.mood = document.getElementById('entryMood').value;
+  entry.photos = currentPhotos.map(p => ({ ...p }));
+  save();
+  renderList();
+}
+
+// Auto-save with debounce
+function scheduleAutoSave() {
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(async () => {
+    saveEntry();
+    showAutosaveBadge();
+    await writeBackupFile();
+  }, 1200);
+}
+
+function showAutosaveBadge() {
+  const badge = document.getElementById('autosaveBadge');
+  badge.classList.add('show');
+  setTimeout(() => badge.classList.remove('show'), 2500);
+}
+
+function deleteEntry() {
+  if (!currentId) return;
+  if (!confirm('이 일기를 삭제할까요?')) return;
+  entries = entries.filter(e => e.id !== currentId);
+  currentId = null;
+  currentPhotos = [];
+  save();
+  renderList();
+  document.getElementById('editorPanel').style.display = 'none';
+  document.getElementById('welcomeScreen').style.display = 'flex';
+  toast('삭제되었습니다.');
+}
+
+function save() {
+  // 항상 localStorage에도 캐시 (파일 권한 만료 대비)
+  localStorage.setItem('diary_entries', JSON.stringify(entries));
+  // 파일 저장소가 있으면 파일에도 기록
+  if (dataFileHandle) {
+    writeDataFile(dataFileHandle, entries).catch(e => {
+      if (e.message === 'permission denied') showReauthBanner(dataFileHandle.name);
+    });
+  }
+}
+
+// ── 폴더 선택 (추가 백업용) ──
+async function selectBackupFolder() {
+  if (!('showDirectoryPicker' in window)) {
+    toast('이 브라우저는 폴더 자동 백업을 지원하지 않아요 (Chrome / Edge 권장)');
+    return;
+  }
+  try {
+    const handle = await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'documents' });
+    backupDirHandle = handle;
+    await saveDirHandle(handle);
+    updateBackupUI(handle.name);
+    await writeBackupFile(true);
+    toast('✓ 백업 폴더 설정 완료! 이제 저장할 때마다 자동 백업돼요.');
+  } catch (e) {
+    if (e.name !== 'AbortError') toast('폴더 선택 중 오류가 발생했어요.');
+  }
+}
+
+// ── 백업 파일 쓰기 (오늘 날짜로 덮어쓰기) ──
+async function writeBackupFile(force = false) {
+  if (!backupDirHandle) return;
+  try {
+    const perm = await backupDirHandle.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') { updateBackupUI(backupDirHandle.name + ' ⚠'); return; }
+    const today = new Date().toISOString().split('T')[0];
+    const fileName = `일기장_백업_${today}.json`;
+    const fh = await backupDirHandle.getFileHandle(fileName, { create: true });
+    const writable = await fh.createWritable();
+    await writable.write(JSON.stringify(entries, null, 2));
+    await writable.close();
+    const badge = document.getElementById('autosaveBadge');
+    if (badge) badge.title = `${backupDirHandle.name} / ${fileName} 에 백업됨`;
+  } catch (e) {
+    if (e.name === 'NotAllowedError') updateBackupUI(backupDirHandle.name + ' ⚠ 재승인 필요');
+  }
+}
+
+// ── 백업 폴더 UI 업데이트 ──
+function updateBackupUI(label) {
+  const el  = document.getElementById('backupFolderName');
+  const btn = document.getElementById('backupFolderBtn');
+  if (el)  el.textContent  = label ? label : '설정 안 됨';
+  if (btn) btn.textContent = label && !label.includes('⚠') ? '변경' : '폴더 선택';
+}
+
+// ── Photos ──
+function addPhotos(event) {
+  Array.from(event.target.files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      currentPhotos.push({ name: file.name, dataUrl: e.target.result });
+      renderPhotos();
+      scheduleAutoSave();
+    };
+    reader.readAsDataURL(file);
+  });
+  event.target.value = '';
+}
+
+function removePhoto(idx) {
+  currentPhotos.splice(idx, 1);
+  renderPhotos();
+  scheduleAutoSave();
+}
+
+function renderPhotos() {
+  document.getElementById('photosStrip').innerHTML = currentPhotos.map((p, i) => `
+    <div class="photo-item" onclick="openLightbox(${i})">
+      <img src="${p.dataUrl}" alt="${escHtml(p.name)}">
+      <button class="photo-remove" onclick="event.stopPropagation(); removePhoto(${i})" title="삭제">✕</button>
+    </div>
+  `).join('');
+}
+
+// ── Lightbox ──
+function openLightbox(idx) {
+  const p = currentPhotos[idx];
+  if (!p) return;
+  document.getElementById('lightboxImg').src = p.dataUrl;
+  document.getElementById('lightboxCaption').textContent = p.name;
+  document.getElementById('lightbox').classList.add('show');
+}
+function closeLightbox() { document.getElementById('lightbox').classList.remove('show'); }
+
+// ── Drawing ──
+let canvas, ctx, drawing = false, tool = 'pen', drawColor = '#2c2825', brushSize = 4;
+let snapshots = []; // undo stack
+let startX, startY, snapshot;
+
+const COLORS = ['#2c2825','#c97d4e','#e05252','#e0a832','#5a8f5a','#5278c9','#9b59b6','#fff','#aaa'];
+
+function initDraw() {
+  canvas = document.getElementById('drawCanvas');
+  ctx = canvas.getContext('2d');
+
+  // Color swatches
+  const sw = document.getElementById('colorSwatches');
+  COLORS.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'color-swatch' + (c === drawColor ? ' active' : '');
+    d.style.background = c;
+    if (c === '#fff') d.style.border = '2px solid #ddd';
+    d.onclick = () => { drawColor = c; document.querySelectorAll('.color-swatch').forEach(x => x.classList.remove('active')); d.classList.add('active'); };
+    sw.appendChild(d);
+  });
+
+  updateBrushPreview();
+  clearCanvas();
+
+  // Mouse events
+  canvas.addEventListener('mousedown', e => { startDraw(e.offsetX, e.offsetY); });
+  canvas.addEventListener('mousemove', e => { if (drawing) continueDraw(e.offsetX, e.offsetY); });
+  canvas.addEventListener('mouseup', e => { endDraw(e.offsetX, e.offsetY); });
+  canvas.addEventListener('mouseleave', e => { if (drawing && tool === 'pen') endDraw(e.offsetX, e.offsetY); });
+
+  // Touch events
+  canvas.addEventListener('touchstart', e => { e.preventDefault(); const t = getTouchPos(e); startDraw(t.x, t.y); }, {passive:false});
+  canvas.addEventListener('touchmove', e => { e.preventDefault(); const t = getTouchPos(e); if (drawing) continueDraw(t.x, t.y); }, {passive:false});
+  canvas.addEventListener('touchend', e => { const t = getTouchPos(e); endDraw(t.x, t.y); }, {passive:false});
+}
+
+function getTouchPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const touch = e.touches[0] || e.changedTouches[0];
+  return { x: (touch.clientX - rect.left) * scaleX, y: (touch.clientY - rect.top) * scaleY };
+}
+
+function startDraw(x, y) {
+  drawing = true;
+  startX = x; startY = y;
+  snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  if (tool === 'pen' || tool === 'eraser') {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+  }
+}
+
+function continueDraw(x, y) {
+  if (!drawing) return;
+  if (tool === 'pen') {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = drawColor;
+    ctx.lineWidth = brushSize;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  } else if (tool === 'eraser') {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.lineWidth = brushSize * 2.5;
+    ctx.lineCap = 'round';
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+  } else {
+    ctx.putImageData(snapshot, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = drawColor;
+    ctx.lineWidth = brushSize;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (tool === 'line') {
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(x, y);
+    } else if (tool === 'rect') {
+      ctx.rect(startX, startY, x - startX, y - startY);
+    } else if (tool === 'circle') {
+      const rx = (x - startX) / 2, ry = (y - startY) / 2;
+      ctx.ellipse(startX + rx, startY + ry, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2);
+    }
+    ctx.stroke();
+  }
+}
+
+function endDraw(x, y) {
+  if (!drawing) return;
+  continueDraw(x, y);
+  drawing = false;
+  snapshots.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+  if (snapshots.length > 30) snapshots.shift();
+}
+
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tool' + t.charAt(0).toUpperCase() + t.slice(1)).classList.add('active');
+}
+
+function clearCanvas() {
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  snapshots = [];
+}
+
+function undoDraw() {
+  if (snapshots.length < 2) { clearCanvas(); return; }
+  snapshots.pop();
+  ctx.putImageData(snapshots[snapshots.length - 1], 0, 0);
+}
+
+function updateBrushPreview() {
+  brushSize = parseInt(document.getElementById('brushSize').value);
+  const prev = document.getElementById('brushPreview');
+  const sz = Math.min(brushSize, 20);
+  prev.innerHTML = `<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${drawColor};"></div>`;
+}
+
+function setCustomColor(c) {
+  drawColor = c;
+  document.querySelectorAll('.color-swatch').forEach(x => x.classList.remove('active'));
+}
+
+function openDrawModal() {
+  clearCanvas();
+  snapshots = [];
+  document.getElementById('drawOverlay').classList.add('show');
+}
+function closeDrawModal(e) {
+  if (!e || e.target === document.getElementById('drawOverlay'))
+    document.getElementById('drawOverlay').classList.remove('show');
+}
+
+function saveDrawing() {
+  const dataUrl = canvas.toDataURL('image/png');
+  currentPhotos.push({ name: '그림_' + Date.now() + '.png', dataUrl });
+  renderPhotos();
+  scheduleAutoSave();
+  closeDrawModal();
+  toast('그림이 일기에 추가됐어요!');
+}
+
+// ── Export ──
+function openExportModal() {
+  document.getElementById('exportOverlay').classList.add('show');
+  // 데이터 파일 상태 반영
+  if (dataFileHandle) {
+    updateDataFileUI(dataFileHandle.name);
+  } else {
+    updateDataFileUI(null);
+  }
+  // 백업 폴더 상태 반영
+  if (backupDirHandle) updateBackupUI(backupDirHandle.name);
+}
+function closeExportModal(e) {
+  if (!e || e.target === document.getElementById('exportOverlay'))
+    document.getElementById('exportOverlay').classList.remove('show');
+}
+
+function importJSON() {
+  document.getElementById('importInput').click();
+}
+
+function handleImport(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const imported = JSON.parse(e.target.result);
+      if (!Array.isArray(imported)) throw new Error('형식 오류');
+
+      const existing = entries.length;
+      const ids = new Set(entries.map(x => x.id));
+      let added = 0;
+
+      imported.forEach(entry => {
+        if (!entry.id || !('body' in entry)) return;
+        if (ids.has(entry.id)) return; // 중복 건너뜀
+        entries.push(entry);
+        ids.add(entry.id);
+        added++;
+      });
+
+      // 날짜 내림차순 정렬
+      entries.sort((a, b) => b.date.localeCompare(a.date));
+      save();
+      renderList();
+      closeExportModal();
+      toast(`✓ ${added}개 복원, ${imported.length - added}개 중복 건너뜀`);
+    } catch {
+      toast('⚠ JSON 파일을 읽을 수 없어요.');
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+function exportAs(fmt) {
+  closeExportModal();
+  const sorted = [...entries].sort((a,b) => b.date.localeCompare(a.date));
+  if (fmt === 'txt') {
+    const content = sorted.map(e => `[${formatDate(e.date)}] ${e.mood || ''}\n${'='.repeat(40)}\n${e.title || '제목 없음'}\n\n${e.body}\n\n`).join('\n');
+    download('나의일기장.txt', content, 'text/plain;charset=utf-8');
+  } else if (fmt === 'json') {
+    download('나의일기장.json', JSON.stringify(entries, null, 2), 'application/json');
+  } else if (fmt === 'html') {
+    const body = sorted.map(e => `
+<div class="entry">
+  <div class="meta">${formatDate(e.date)} ${e.mood||''}</div>
+  <div class="title">${escHtml(e.title||'제목 없음')}</div>
+  <div class="body">${escHtml(e.body)}</div>
+  ${(e.photos&&e.photos.length)?`<div class="photos">${e.photos.map(p=>`<img src="${p.dataUrl}">`).join('')}</div>`:''}
+</div>`).join('');
+    download('나의일기장.html', `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>나의 일기장</title>
+<style>body{font-family:Georgia,serif;max-width:700px;margin:40px auto;padding:20px;color:#2c2825;background:#faf9f7}
+h1{font-size:26px;color:#c97d4e;border-bottom:2px solid #e8e5df;padding-bottom:12px;margin-bottom:32px}
+.entry{margin-bottom:44px;padding-bottom:32px;border-bottom:1px solid #e8e5df}
+.meta{font-size:12px;color:#9b9189;margin-bottom:6px}.title{font-size:21px;margin-bottom:14px}
+.body{font-size:15px;line-height:1.9;white-space:pre-wrap}.photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.photos img{max-width:200px;max-height:160px;border-radius:6px;object-fit:cover}</style></head>
+<body><h1>📖 나의 일기장</h1>${body}</body></html>`, 'text/html;charset=utf-8');
+  } else if (fmt === 'pdf') {
+    const body = sorted.map(e => `
+<div class="entry">
+  <div class="meta">${formatDate(e.date)} ${e.mood||''}</div>
+  <div class="title">${escHtml(e.title||'제목 없음')}</div>
+  <div class="body">${escHtml(e.body)}</div>
+  ${(e.photos&&e.photos.length)?`<div class="photos">${e.photos.map(p=>`<img src="${p.dataUrl}">`).join('')}</div>`:''}
+</div>`).join('');
+    const win = window.open('','_blank');
+    win.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>나의 일기장</title>
+<style>body{font-family:Georgia,serif;max-width:680px;margin:0 auto;padding:40px 30px;color:#2c2825}
+h1{font-size:24px;color:#c97d4e;border-bottom:2px solid #ddd;padding-bottom:10px;margin-bottom:28px}
+.entry{margin-bottom:36px;padding-bottom:28px;border-bottom:1px solid #eee;page-break-inside:avoid}
+.meta{font-size:12px;color:#999;margin-bottom:5px}.title{font-size:19px;margin-bottom:12px}
+.body{font-size:14px;line-height:1.9;white-space:pre-wrap}.photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.photos img{max-width:180px;max-height:140px;object-fit:cover;border-radius:4px}
+@media print{button{display:none}}</style></head>
+<body><h1>📖 나의 일기장</h1>${body}<script>window.onload=()=>window.print()<\/script></body></html>`);
+    win.document.close();
+  }
+  toast('내보내기 완료!');
+}
+
+// ── Helpers ──
+function download(filename, content, type) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+function formatDate(d) {
+  if (!d) return '';
+  const [y,m,day] = d.split('-');
+  const days = ['일','월','화','수','목','금','토'];
+  return `${y}년 ${+m}월 ${+day}일 (${days[new Date(d).getDay()]})`;
+}
+function escHtml(str) {
+  return (str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function autoResize(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey||e.metaKey) && e.key === 's') { e.preventDefault(); saveEntry(); showAutosaveBadge(); }
+  if (e.key === 'Escape') { closeLightbox(); closeDrawModal(); closeExportModal(); }
+  if (e.key === 'z' && (e.ctrlKey||e.metaKey) && document.getElementById('drawOverlay').classList.contains('show')) { e.preventDefault(); undoDraw(); }
+});
+
+init();
+</script>
+</body>
+</html>
